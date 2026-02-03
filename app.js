@@ -1,16 +1,12 @@
 require('dotenv').config();
-
 const express = require('express');
 const bodyParser = require('body-parser');
+const { MongoClient } = require('mongodb'); // Add this here
 
 const locationRoutes = require('./routes/location');
 
 const app = express();
 
-// app.set('view engine', 'ejs');
-// app.set('views', 'views');
-
-// app.use(bodyParser.urlencoded({ extended: false }));
 app.use(bodyParser.json());
 
 app.use((req, res, next) => {
@@ -20,19 +16,26 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(locationRoutes);
+// Setup MongoDB connection details
+const url = `mongodb+srv://${process.env.DB_USER}:${process.env.DB_PASSWORD}@cluster0.1bzfu3x.mongodb.net/${process.env.DB_NAME}?retryWrites=true&w=majority`;
+const client = new MongoClient(url);
 
-// app.use((req, res, next) => {
-//   res.setHeader('Content-type', 'text/html');
-//   next();
-// });
+async function run() {
+  try {
+    await client.connect();
+    console.log('Connected to Database');
 
-// app.use((req, res, next) => {
-//   const userName = req.body?.username || 'Unknown user';
+    // Attach the client to the 'app' so routes can access it
+    app.locals.dbClient = client;
 
-//   res.render('index', {
-//     user: userName,
-//   });
-// });
+    app.use(locationRoutes);
 
-app.listen(3000);
+    app.listen(3000, () => {
+      console.log('Server running on port 3000');
+    });
+  } catch (err) {
+    console.error('Failed to connect to DB', err);
+  }
+}
+
+run();
